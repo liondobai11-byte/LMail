@@ -598,7 +598,6 @@ fun ChatDetailScreen(
                             Toast.makeText(context, "Lokal gespeichert (keine aktive Benachrichtigung zum Senden)", Toast.LENGTH_SHORT).show()
                         }
                     }
-                    }
                 },
                 modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.primary)
             ) {
