@@ -28,6 +28,9 @@ import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Mail
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -127,6 +130,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun LMailApp(accentHex: String, onAccentChange: (String) -> Unit) {
     var selectedTab by remember { mutableStateOf(0) }
+    var activeChatId by remember { mutableStateOf<String?>(null) }
     val allMessages by MessageStore.messages.collectAsState()
     val context = LocalContext.current
     val listenerEnabled = remember(selectedTab) { isNotificationServiceEnabled(context) }
@@ -208,7 +212,14 @@ fun LMailApp(accentHex: String, onAccentChange: (String) -> Unit) {
                 .background(MaterialTheme.colorScheme.background)
                 .padding(padding)
         ) {
-            when (selectedTab) {
+            val activeChat = allMessages.firstOrNull { it.id == activeChatId }
+            if (activeChat != null) {
+                ChatDetailScreen(
+                    msg = activeChat,
+                    onBack = { activeChatId = null },
+                    onOpenOriginal = { MessageStore.openChat(context, activeChat) }
+                )
+            } else when (selectedTab) {
                 0 -> MessageListScreen(
                     messages = allMessages.filter { !it.isChannel },
                     filters = listOf("Alle", "Discord", "WhatsApp", "Signal"),
@@ -280,7 +291,7 @@ fun MessageListScreen(
                     ChatCard(
                         msg = msg,
                         onClick = {
-                            MessageStore.openChat(context, msg)
+                            activeChatId = msg.id
                         }
                     )
                 }
@@ -494,4 +505,95 @@ fun SettingsScreen(accentHex: String, onAccentChange: (String) -> Unit) {
 private fun isNotificationServiceEnabled(context: Context): Boolean {
     val flat = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners") ?: return false
     return flat.contains(context.packageName)
+}
+
+
+@Composable
+fun ChatDetailScreen(
+    msg: HubMessage,
+    onBack: () -> Unit,
+    onOpenOriginal: () -> Unit
+) {
+    val context = LocalContext.current
+    var draft by remember { mutableStateOf("") }
+
+    Column(modifier = Modifier.fillMaxSize().background(Color(0xFF0B0D12))) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF161B26))
+                .padding(horizontal = 8.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Default.ArrowBack, contentDescription = "Zurück", tint = Color.White)
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(msg.sender, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(msg.appLabel, color = MaterialTheme.colorScheme.primary, fontSize = 11.sp)
+            }
+            IconButton(onClick = onOpenOriginal) {
+                Icon(Icons.Default.OpenInNew, contentDescription = "In App öffnen", tint = Color(0xFF94A3B8))
+            }
+        }
+
+        LazyColumn(
+            modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(msg.history) { entry ->
+                val isMine = entry.text.startsWith("Du: ")
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = if (isMine) Alignment.CenterEnd else Alignment.CenterStart
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isMine) MaterialTheme.colorScheme.primary else Color(0xFF222736),
+                        modifier = Modifier.widthIn(max = 290.dp)
+                    ) {
+                        Text(
+                            text = if (isMine) entry.text.removePrefix("Du: ") else entry.text,
+                            color = if (isMine) Color(0xFF0B0D12) else Color.White,
+                            fontSize = 14.sp,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF161B26))
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { draft = it },
+                placeholder = { Text("Nachricht schreiben...", fontSize = 13.sp) },
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(
+                onClick = {
+                    val text = draft.trim()
+                    if (text.isNotEmpty()) {
+                        val sentRemote = MessageStore.sendReply(context, msg, text)
+                        MessageStore.addOutgoingMessage(context, msg, text)
+                        draft = ""
+                        if (!sentRemote) {
+                            Toast.makeText(context, "Lokal gespeichert (keine aktive Benachrichtigung zum Senden)", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                },
+                modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.primary)
+            ) {
+                Icon(Icons.Default.Send, contentDescription = "Senden", tint = Color(0xFF0B0D12))
+            }
+        }
+    }
 }

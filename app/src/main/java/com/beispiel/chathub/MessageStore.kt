@@ -213,4 +213,20 @@ object MessageStore {
         return entries.size
     }
 
+
+    fun addOutgoingMessage(context: Context, msg: HubMessage, text: String) {
+        loadFromStorage(context)
+        val now = System.currentTimeMillis()
+        val current = _messages.value.toMutableList()
+        val idx = current.indexOfFirst { it.id == msg.id }
+        if (idx >= 0) {
+            val old = current.removeAt(idx)
+            val newHist = old.history.toMutableList()
+            newHist.add(ChatEntry("Du: $text", now))
+            current.add(0, old.copy(text = "Du: $text", timestamp = now, history = newHist))
+            _messages.value = current.take(100)
+            saveToStorage(context)
+        }
+    }
+
 }
