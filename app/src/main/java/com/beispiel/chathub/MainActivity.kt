@@ -223,12 +223,14 @@ fun LMailApp(accentHex: String, onAccentChange: (String) -> Unit) {
                 0 -> MessageListScreen(
                     messages = allMessages.filter { !it.isChannel },
                     filters = listOf("Alle", "Discord", "WhatsApp", "Signal"),
-                    emptyText = "Noch keine Chats abgefangen.\nTippe oben auf „Zugriff“, falls noch nicht aktiv."
+                    emptyText = "Noch keine Chats abgefangen.\nTippe oben auf „Zugriff“, falls noch nicht aktiv.",
+                    onOpenChat = { activeChatId = it.id }
                 )
                 1 -> MessageListScreen(
                     messages = allMessages.filter { it.isChannel },
                     filters = listOf("Alle", "Discord", "WhatsApp"),
-                    emptyText = "Noch keine Kanal- oder Status-Updates abgefangen."
+                    emptyText = "Noch keine Kanal- oder Status-Updates abgefangen.",
+                    onOpenChat = { activeChatId = it.id }
                 )
                 2 -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text("Mail-Tab (IMAP / Gmail API)\nKommt im nächsten Schritt!", color = Color(0xFF94A3B8), fontSize = 14.sp)
@@ -243,7 +245,8 @@ fun LMailApp(accentHex: String, onAccentChange: (String) -> Unit) {
 fun MessageListScreen(
     messages: List<HubMessage>,
     filters: List<String>,
-    emptyText: String
+    emptyText: String,
+    onOpenChat: (HubMessage) -> Unit
 ) {
     var selectedFilter by remember(filters) { mutableStateOf("Alle") }
     val filtered = remember(messages, selectedFilter) {
@@ -291,7 +294,7 @@ fun MessageListScreen(
                     ChatCard(
                         msg = msg,
                         onClick = {
-                            activeChatId = msg.id
+                            onOpenChat(msg)
                         }
                     )
                 }
