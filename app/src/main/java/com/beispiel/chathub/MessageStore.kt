@@ -169,4 +169,48 @@ object MessageStore {
             .remove(KEY_MESSAGES)
             .apply()
     }
+
+    fun importWhatsAppTxt(context: Context, chatName: String, content: String): Int {
+        loadFromStorage(context)
+        val regex = Regex("^\\d{2}\\.\\d{2}\\.\\d{2,4},?\\s+\\d{2}:\\d{2}\\s*-\\s*([^:]+):\\s*(.*)$")
+        val entries = mutableListOf<ChatEntry>()
+        val now = System.currentTimeMillis()
+
+        for (rawLine in content.lineSequence()) {
+            val line = rawLine.trim()
+            if (line.isEmpty()) continue
+            val match = regex.find(line)
+            if (match != null) {
+                val sender = match.groupValues[1].trim()
+                val text = match.groupValues[2].trim()
+                entries.add(ChatEntry("$sender: $text", now))
+            } else if (entries.isNotEmpty()) {
+                val last = entries.removeAt(entries.lastIndex)
+                entries.add(last.copy(text = last.text + "\n" + line))
+            }
+        }
+
+        if (entries.isEmpty()) return 0
+
+        val threadId = "com.whatsapp|$chatName"
+        val current = _messages.value.toMutableList()
+        current.removeAll { it.id == threadId }
+        current.add(
+            0,
+            HubMessage(
+                id = threadId,
+                sourcePackage = "com.whatsapp",
+                appLabel = "WhatsApp",
+                sender = chatName,
+                text = entries.last().text,
+                timestamp = now,
+                isChannel = false,
+                history = entries.takeLast(100)
+            )
+        )
+        _messages.value = current.take(100)
+        saveToStorage(context)
+        return entries.size
+    }
+
 }

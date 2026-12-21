@@ -4,6 +4,11 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Bundle
+import java.util.zip.ZipInputStream
+import android.provider.OpenableColumns
+import android.net.Uri
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -44,6 +49,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         MessageStore.loadFromStorage(applicationContext)
+        handleIncomingShare(intent)
         setContent {
             val prefs = remember { getSharedPreferences("lmail_prefs", Context.MODE_PRIVATE) }
             var accentHex by remember { mutableStateOf(prefs.getString("accent_hex", "#FACC15") ?: "#FACC15") }
@@ -69,7 +75,53 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    private fun handleIncomingShare(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_SEND) return
+        @Suppress("DEPRECATION")
+        val uri = intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM) ?: return
+        try {
+            var fileName = "Importierter Chat"
+            contentResolver.query(uri, null, null, null, null)?.use { c ->
+                val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (c.moveToFirst() && idx >= 0) {
+                    fileName = c.getString(idx)
+                        .removePrefix("WhatsApp-Chat mit ")
+                        .removeSuffix(".zip")
+                        .removeSuffix(".txt")
+                        .trim()
+                }
+            }
+            val mime = contentResolver.getType(uri) ?: ""
+            val text = contentResolver.openInputStream(uri)?.use { stream ->
+                if (mime.contains("zip") || fileName.endsWith(".zip", ignoreCase = true)) {
+                    ZipInputStream(stream).use { zis ->
+                        var entry = zis.nextEntry
+                        var found = ""
+                        while (entry != null) {
+                            if (entry.name.endsWith(".txt", ignoreCase = true)) {
+                                found = zis.bufferedReader().readText()
+                                break
+                            }
+                            entry = zis.nextEntry
+                        }
+                        found
+                    }
+                } else {
+                    stream.bufferedReader().readText()
+                }
+            } ?: ""
+            if (text.isNotBlank()) {
+                val count = MessageStore.importWhatsAppTxt(this, fileName, text)
+                Toast.makeText(this, "$count Nachrichten von $fileName importiert!", Toast.LENGTH_LONG).show()
+            }
+        } catch (_: Exception) {
+            Toast.makeText(this, "Teilen-Import fehlgeschlagen", Toast.LENGTH_SHORT).show()
+        }
+    }
+
 }
+
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -404,6 +456,36 @@ fun SettingsScreen(accentHex: String, onAccentChange: (String) -> Unit) {
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Nach Updates suchen")
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            val importLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.GetContent()
+            ) { uri: Uri? ->
+                if (uri != null) {
+                    try {
+                        var fileName = "Importierter Chat"
+                        context.contentResolver.query(uri, null, null, null, null)?.use { c ->
+                            val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                            if (c.moveToFirst() && idx >= 0) {
+                                fileName = c.getString(idx)
+                                    .removePrefix("WhatsApp-Chat mit ")
+                                    .removeSuffix(".txt")
+                                    .trim()
+                            }
+                        }
+                        val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
+                        val count = MessageStore.importWhatsAppTxt(context, fileName, text)
+                        Toast.makeText(context, "$count Nachrichten von $fileName importiert!", Toast.LENGTH_LONG).show()
+                    } catch (_: Exception) {
+                        Toast.makeText(context, "Import fehlgeschlagen", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            OutlinedButton(
+                onClick = { importLauncher.launch("text/plain") },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("WhatsApp-Chat (.txt) importieren")
             }
         }
     }
