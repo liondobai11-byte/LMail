@@ -395,6 +395,16 @@ fun SettingsScreen(accentHex: String, onAccentChange: (String) -> Unit) {
             ) {
                 Text("Abgefangene Nachrichten leeren")
             }
+            Spacer(modifier = Modifier.height(6.dp))
+            Button(
+                onClick = {
+                    val act = context as? ComponentActivity
+                    if (act != null) UpdateManager.checkForUpdates(act, manual = true)
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Nach Updates suchen")
+            }
         }
     }
 }
