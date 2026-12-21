@@ -19,7 +19,17 @@ class LMailNotificationListener : NotificationListenerService() {
         "com.google.android.gm" to ("Gmail" to "listen_gmail")
     )
 
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        MessageStore.loadFromStorage(applicationContext)
+        activeNotifications?.forEach { sbn -> processNotification(sbn) }
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification) {
+        processNotification(sbn)
+    }
+
+    private fun processNotification(sbn: StatusBarNotification) {
         val (appLabel, prefKey) = supportedApps[sbn.packageName] ?: return
 
         val prefs = getSharedPreferences("lmail_prefs", Context.MODE_PRIVATE)
@@ -33,7 +43,6 @@ class LMailNotificationListener : NotificationListenerService() {
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim() ?: return
         if (sender.isBlank() || text.isBlank()) return
 
-        // Grobe Erkennung für Kanäle / Status statt 1-zu-1-Chats
         val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()?.lowercase() ?: ""
         val isChannel = when (sbn.packageName) {
             "com.discord" -> sender.contains("#") || subText.contains("#") || sender.contains(" (")
@@ -41,7 +50,6 @@ class LMailNotificationListener : NotificationListenerService() {
             else -> false
         }
 
-        // Profilbild aus der Benachrichtigung auslesen (falls vorhanden)
         val largeIcon = notification.getLargeIcon()
         val avatarBitmap: Bitmap? = try {
             largeIcon?.let { iconToBitmap(it) }
@@ -55,8 +63,9 @@ class LMailNotificationListener : NotificationListenerService() {
         }
 
         MessageStore.addOrUpdate(
+            applicationContext,
             HubMessage(
-                id = "${sbn.key}_${sbn.postTime}",
+                id = "${sbn.packageName}|$sender",
                 sourcePackage = sbn.packageName,
                 appLabel = appLabel,
                 sender = sender,
@@ -64,7 +73,8 @@ class LMailNotificationListener : NotificationListenerService() {
                 timestamp = sbn.postTime,
                 isChannel = isChannel,
                 avatar = avatarBitmap,
-                replyAction = replyAction
+                replyAction = replyAction,
+                contentIntent = notification.contentIntent
             )
         )
     }

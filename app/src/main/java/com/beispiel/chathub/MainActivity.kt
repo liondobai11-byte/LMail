@@ -43,6 +43,7 @@ import java.util.Locale
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        MessageStore.loadFromStorage(applicationContext)
         setContent {
             val prefs = remember { getSharedPreferences("lmail_prefs", Context.MODE_PRIVATE) }
             var accentHex by remember { mutableStateOf(prefs.getString("accent_hex", "#FACC15") ?: "#FACC15") }
@@ -227,8 +228,7 @@ fun MessageListScreen(
                     ChatCard(
                         msg = msg,
                         onClick = {
-                            val intent = context.packageManager.getLaunchIntentForPackage(msg.sourcePackage)
-                            if (intent != null) context.startActivity(intent)
+                            MessageStore.openChat(context, msg)
                         }
                     )
                 }
@@ -388,7 +388,7 @@ fun SettingsScreen(accentHex: String, onAccentChange: (String) -> Unit) {
             Spacer(modifier = Modifier.height(6.dp))
             OutlinedButton(
                 onClick = {
-                    MessageStore.clearAll()
+                    MessageStore.clearAll(context)
                     Toast.makeText(context, "Nachrichten geleert", Toast.LENGTH_SHORT).show()
                 },
                 modifier = Modifier.fillMaxWidth()
