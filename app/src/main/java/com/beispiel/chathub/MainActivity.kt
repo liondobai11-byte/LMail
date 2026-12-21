@@ -137,6 +137,7 @@ fun LMailApp(accentHex: String, onAccentChange: (String) -> Unit) {
 
     Scaffold(
         topBar = {
+            if (activeChatId == null) {
             TopAppBar(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -145,6 +146,7 @@ fun LMailApp(accentHex: String, onAccentChange: (String) -> Unit) {
                     }
                 },
                 actions = {
+                    if (selectedTab == 3 && activeChatId == null) {
                     Surface(
                         shape = RoundedCornerShape(50),
                         color = Color(0xFF222736),
@@ -173,11 +175,14 @@ fun LMailApp(accentHex: String, onAccentChange: (String) -> Unit) {
                             )
                         }
                     }
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF0B0D12))
             )
+            }
         },
         bottomBar = {
+            if (activeChatId == null) {
             NavigationBar(containerColor = Color(0xFF161B26)) {
                 NavigationBarItem(
                     selected = selectedTab == 0,
@@ -203,6 +208,7 @@ fun LMailApp(accentHex: String, onAccentChange: (String) -> Unit) {
                     icon = { Icon(Icons.Default.Settings, contentDescription = "Einstellungen") },
                     label = { Text("Einstellungen", fontSize = 11.sp) }
                 )
+            }
             }
         }
     ) { padding ->
@@ -591,6 +597,7 @@ fun ChatDetailScreen(
                         if (!sentRemote) {
                             Toast.makeText(context, "Lokal gespeichert (keine aktive Benachrichtigung zum Senden)", Toast.LENGTH_SHORT).show()
                         }
+                    }
                     }
                 },
                 modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.primary)

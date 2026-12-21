@@ -3,6 +3,8 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+
 android {
     namespace = "com.beispiel.chathub"
     compileSdk = 34
@@ -11,8 +13,8 @@ android {
         applicationId = "com.beispiel.chathub"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = buildNumber
+        versionName = "1.0.$buildNumber"
     }
 
     buildFeatures {
